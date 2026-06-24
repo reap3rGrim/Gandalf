@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gandalf</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #0D0D0D;
+  color: #EDEDED;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.canvas {
+  flex: 1;
+  position: relative;
+  background-image: radial-gradient(#1A1A1A 1px, transparent 1px);
+  background-size: 24px 24px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.node {
+  position: absolute;
+  background: #1A1A1A;
+  border: 1px solid #2A2A2A;
+  border-radius: 8px;
+  padding: 16px 20px;
+  min-width: 180px;
+  cursor: grab;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  user-select: none;
+}
+
+.node:hover {
+  border-color: #3A3A3A;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.node.db { border-left: 3px solid #38BDF8; }
+.node.get { border-left: 3px solid #34D399; }
+.node.post { border-left: 3px solid #A78BFA; }
+.node.put { border-left: 3px solid #FBBF24; }
+.node.delete { border-left: 3px solid #FB7185; }
+
+.node-label {
+  font-size: 12px;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.node-endpoint {
+  font-size: 14px;
+  font-weight: 500;
+  color: #EDEDED;
+}
+
+.method-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+}
+
+.method-dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: #1E1E1E;
+  border: 1px solid #2A2A2A;
+  border-radius: 6px;
+  padding: 4px;
+  z-index: 10;
+  min-width: 100px;
+}
+
+.method-dropdown.open { display: block; }
+
+.method-dropdown div {
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.method-dropdown div:hover { background: #2A2A2A; }
+
+.node-actions {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 5;
+}
+
+.code-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: #2A2A2A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  color: #888;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.code-icon:hover {
+  background: #3A3A3A;
+  color: #EDEDED;
+}
+
+.node-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: #2A2A2A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  color: #888;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.node-close:hover {
+  background: rgba(251, 113, 133, 0.2);
+  color: #FB7185;
+}
+
+.code-tooltip {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 60px;
+  background: #1E1E1E;
+  border: 1px solid #2A2A2A;
+  border-radius: 8px;
+  padding: 12px;
+  font-family: 'Fira Code', 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: #A0A0A0;
+  white-space: pre-wrap;
+  max-width: 350px;
+  z-index: 20;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.code-tooltip.show { display: block; }
+
+.plus-btn {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #2A2A2A;
+  border: 1px solid #3A3A3A;
+  color: #888;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+  transition: all 0.2s;
+  z-index: 5;
+}
+
+.node:hover .plus-btn { opacity: 1; }
+.plus-btn:hover {
+  background: #5E6AD2;
+  color: #fff;
+  border-color: #5E6AD2;
+}
+
+.connectors {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.connector-line {
+  stroke: #333;
+  stroke-width: 2;
+  fill: none;
+}
+
+.connector-dot {
+  fill: #555;
+}
+
+.control-bar {
+  display: flex;
+  align-items: center;
+  background: #111110;
+  border-top: 1px solid #1E1E1E;
+  padding: 0 12px;
+  height: 48px;
+  flex-shrink: 0;
+  gap: 0;
+}
+
+.control-segment {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  height: 100%;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.control-segment + .control-segment {
+  border-left: 1px solid #1E1E1E;
+}
+
+.segment-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.segment-icon.db { background: rgba(56, 189, 248, 0.15); color: #38BDF8; }
+.segment-icon.api { background: rgba(167, 139, 250, 0.15); color: #A78BFA; }
+.segment-icon.lang { background: rgba(94, 106, 210, 0.15); color: #5E6AD2; }
+
+.segment-label {
+  color: #888;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.segment-value {
+  color: #EDEDED;
+  font-size: 12px;
+}
+
+#dbInput {
+  background: #0D0D0D;
+  border: 1px solid #2A2A2A;
+  color: #EDEDED;
+  padding: 6px 10px;
+  border-radius: 4px;
+  width: 280px;
+  font-size: 12px;
+  font-family: 'Fira Code', monospace;
+}
+
+#dbInput:focus {
+  outline: none;
+  border-color: #5E6AD2;
+}
+
+#dbInput::placeholder {
+  color: #555;
+}
+
+#langSelect {
+  background: #0D0D0D;
+  color: #EDEDED;
+  border: 1px solid #2A2A2A;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#langSelect:focus {
+  outline: none;
+  border-color: #5E6AD2;
+}
+
+.quick-add-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: #2A2A2A;
+  border: 1px solid #3A3A3A;
+  color: #888;
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.quick-add-btn:hover {
+  background: #5E6AD2;
+  color: #fff;
+  border-color: #5E6AD2;
+}
+
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #5E6AD2;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="canvas" id="canvas">
+  <svg class="connectors" id="connectors"></svg>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<div class="control-bar" id="controlBar">
+  <div class="control-segment">
+    <span class="segment-icon db">&#128451;</span>
+    <span class="segment-label">DB</span>
+    <input type="text" placeholder="postgres://user:pass@host:5432/db" id="dbInput">
+  </div>
+
+  <div class="control-segment">
+    <span class="segment-icon api">&#9889;</span>
+    <span class="segment-label">APIs</span>
+    <span class="segment-value" id="apiValue">0 endpoints</span>
+    <button class="quick-add-btn" id="quickAddBtn" title="Add API">+</button>
+  </div>
+
+  <div class="control-segment">
+    <span class="segment-icon lang">&lt;/&gt;</span>
+    <span class="segment-label">Language</span>
+    <select id="langSelect">
+      <option>JavaScript</option>
+      <option>Python</option>
+      <option>Go</option>
+      <option>TypeScript</option>
+    </select>
+  </div>
+</div>
+
+<script>
+let dbConnectionString = '';
+let nodes = [];
+let connections = [];
+let nodeIdCounter = 0;
+const MAX_COLUMN_BEFORE_MAP = 5;
+let draggedNodeId = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+function init() {
+  addNode('db', 80, 200);
+  addNode('get', 350, 80);
+  if (nodes.length >= 2) {
+    connections.push({ from: nodes[0].id, to: nodes[1].id });
+  }
+  renderAll();
+}
+
+function addNode(type, x, y) {
+  const id = `node-${nodeIdCounter++}`;
+  const methodMap = { get: 'GET', post: 'POST', put: 'PUT', delete: 'DELETE' };
+  const method = type === 'db' ? null : (methodMap[type] || 'GET');
+  const endpoint = type === 'db' ? null : (type === 'get' ? '/users' : '/users');
+
+  nodes.push({ id, type, method, endpoint, x, y });
+  return id;
+}
+
+function removeNode(id) {
+  nodes = nodes.filter(n => n.id !== id);
+  connections = connections.filter(c => c.from !== id && c.to !== id);
+  recalculateApiPositions();
+  renderAll();
+}
+
+function changeMethod(nodeId, newMethod) {
+  const node = nodes.find(n => n.id === nodeId);
+  if (node && node.type !== 'db') {
+    node.method = newMethod;
+    node.type = newMethod.toLowerCase();
+    renderAll();
+  }
+}
+
+function generateCode(node) {
+  if (node.type === 'db') {
+    return `// Connection: ${dbConnectionString || 'Not configured'}`;
+  }
+
+  const lang = document.getElementById('langSelect').value;
+  const resource = (node.endpoint || '/users').replace('/', '');
+
+  if (lang === 'JavaScript') {
+    return `// ${node.method} ${node.endpoint}
+app.${node.method.toLowerCase()}('${node.endpoint}', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM ${resource}');
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});`;
+  }
+
+  if (lang === 'Python') {
+    return `# ${node.method} ${node.endpoint}
+@app.${node.method.toLowerCase()}('${node.endpoint}')
+async def ${resource}_handler():
+    try:
+        # Query logic here
+        return {"data": []}
+    except Exception as e:
+        return {"error": str(e)}, 500`;
+  }
+
+  if (lang === 'Go') {
+    return `// ${node.method} ${node.endpoint}
+func ${resource}Handler(w http.ResponseWriter, r *http.Request) {
+    // Query logic here
+    json.NewEncoder(w).Encode(map[string]string{"data": "ok"})
+}`;
+  }
+
+  if (lang === 'TypeScript') {
+    return `// ${node.method} ${node.endpoint}
+app.${node.method.toLowerCase()}('${node.endpoint}', async (req: Request, res: Response) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM ${resource}');
+    res.json(rows);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});`;
+  }
+
+  return `// Code generation for ${lang} coming soon`;
+}
+
+function copyCode(node) {
+  const code = generateCode(node);
+  navigator.clipboard.writeText(code).then(() => {
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1500);
+  });
+}
+
+function getApiPositions() {
+  const apiNodes = nodes.filter(n => n.type !== 'db');
+  const count = apiNodes.length;
+
+  if (count <= MAX_COLUMN_BEFORE_MAP) {
+    const startY = 60;
+    const gap = 110;
+    return apiNodes.map((node, i) => ({
+      id: node.id,
+      x: 350,
+      y: startY + i * gap
+    }));
+  } else {
+    const cols = 3;
+    const startX = 350;
+    const startY = 40;
+    const gapX = 230;
+    const gapY = 130;
+    return apiNodes.map((node, i) => ({
+      id: node.id,
+      x: startX + (i % cols) * gapX,
+      y: startY + Math.floor(i / cols) * gapY
+    }));
+  }
+}
+
+function recalculateApiPositions() {
+  const positions = getApiPositions();
+  positions.forEach(pos => {
+    const node = nodes.find(n => n.id === pos.id);
+    if (node) {
+      node.x = pos.x;
+      node.y = pos.y;
+    }
+  });
+}
+
+function addApiNode() {
+  const id = addNode('get', 350, 0);
+  const dbNode = nodes.find(n => n.type === 'db');
+  if (dbNode) {
+    connections.push({ from: dbNode.id, to: id });
+  }
+  recalculateApiPositions();
+  renderAll();
+}
+
+function toggleMethodDropdown(nodeId) {
+  const dropdown = document.getElementById(`dropdown-${nodeId}`);
+  if (!dropdown) return;
+  dropdown.classList.toggle('open');
+  document.querySelectorAll('.method-dropdown').forEach(d => {
+    if (d.id !== `dropdown-${nodeId}`) d.classList.remove('open');
+  });
+}
+
+function showCodeTooltip(nodeId) {
+  const tooltip = document.getElementById(`tooltip-${nodeId}`);
+  if (tooltip) tooltip.classList.add('show');
+}
+
+function hideCodeTooltip(nodeId) {
+  const tooltip = document.getElementById(`tooltip-${nodeId}`);
+  if (tooltip) tooltip.classList.remove('show');
+}
+
+function updateConnectors() {
+  const connectorsSvg = document.getElementById('connectors');
+  if (!connectorsSvg) return;
+
+  let svgContent = '';
+  connections.forEach(conn => {
+    const fromNode = nodes.find(n => n.id === conn.from);
+    const toNode = nodes.find(n => n.id === conn.to);
+    if (fromNode && toNode) {
+      const fromEl = document.getElementById(fromNode.id);
+      const toEl = document.getElementById(toNode.id);
+      
+      let x1, y1, x2, y2;
+      
+      if (fromEl) {
+        x1 = fromNode.x + fromEl.offsetWidth;
+        y1 = fromNode.y + fromEl.offsetHeight / 2;
+      } else {
+        x1 = fromNode.x + 180;
+        y1 = fromNode.y + 30;
+      }
+      
+      if (toEl) {
+        x2 = toNode.x;
+        y2 = toNode.y + toEl.offsetHeight / 2;
+      } else {
+        x2 = toNode.x;
+        y2 = toNode.y + 30;
+      }
+      
+      const midX = (x1 + x2) / 2;
+
+      svgContent += `
+        <path d="M${x1},${y1} C${midX},${y1} ${midX},${y2} ${x2},${y2}" class="connector-line"/>
+        <circle cx="${x2}" cy="${y2}" r="3" class="connector-dot"/>
+      `;
+    }
+  });
+  connectorsSvg.innerHTML = svgContent;
+}
+
+function updateControlBar() {
+  const apiCounts = { GET: 0, POST: 0, PUT: 0, DELETE: 0 };
+  nodes.forEach(n => {
+    if (n.method) apiCounts[n.method]++;
+  });
+
+  const parts = [];
+  Object.entries(apiCounts).forEach(([method, count]) => {
+    if (count > 0) parts.push(`${count} ${method}`);
+  });
+
+  const apiValue = document.getElementById('apiValue');
+  if (apiValue) {
+    apiValue.textContent = parts.length > 0 ? parts.join(', ') : '0 endpoints';
+  }
+}
+
+function renderAll() {
+  const canvas = document.getElementById('canvas');
+
+  if (!canvas) return;
+
+  canvas.querySelectorAll('.node').forEach(el => el.remove());
+
+  nodes.forEach(node => {
+    const el = document.createElement('div');
+    el.className = `node ${node.type}`;
+    el.style.left = `${node.x}px`;
+    el.style.top = `${node.y}px`;
+    el.id = node.id;
+
+    let innerHTML = '';
+
+    if (node.type === 'db') {
+      innerHTML = `
+        <div class="node-label">Database</div>
+        <div class="node-endpoint">${dbConnectionString ? 'Connected' : 'No connection'}</div>
+      `;
+    } else {
+      const methodColors = {
+        'GET': '#34D399',
+        'POST': '#A78BFA',
+        'PUT': '#FBBF24',
+        'DELETE': '#FB7185'
+      };
+      const methodColor = methodColors[node.method] || '#34D399';
+
+      innerHTML = `
+        <div class="plus-btn" onclick="event.stopPropagation(); addApiNode()">+</div>
+        <div class="node-actions">
+          <div class="code-icon" 
+               onmouseenter="event.stopPropagation(); showCodeTooltip('${node.id}')"
+               onmouseleave="event.stopPropagation(); hideCodeTooltip('${node.id}')"
+               onclick="event.stopPropagation(); copyCode(nodes.find(n=>n.id==='${node.id}'))">
+            &lt;&gt;
+          </div>
+          <div class="node-close" onclick="event.stopPropagation(); removeNode('${node.id}')">&times;</div>
+        </div>
+        <div class="node-label">
+          <span class="method-badge ${node.method.toLowerCase()}" 
+                style="background:${methodColor}15; color:${methodColor};"
+                onclick="event.stopPropagation(); toggleMethodDropdown('${node.id}')">
+            ${node.method}
+          </span>
+          <div class="method-dropdown" id="dropdown-${node.id}">
+            <div onclick="event.stopPropagation(); changeMethod('${node.id}','GET')" style="color:#34D399;">GET</div>
+            <div onclick="event.stopPropagation(); changeMethod('${node.id}','POST')" style="color:#A78BFA;">POST</div>
+            <div onclick="event.stopPropagation(); changeMethod('${node.id}','PUT')" style="color:#FBBF24;">PUT</div>
+            <div onclick="event.stopPropagation(); changeMethod('${node.id}','DELETE')" style="color:#FB7185;">DELETE</div>
+          </div>
+        </div>
+        <div class="node-endpoint">${node.endpoint}</div>
+        <div class="code-tooltip" id="tooltip-${node.id}">
+          <pre>${generateCode(node)}</pre>
+        </div>
+      `;
+    }
+
+    el.innerHTML = innerHTML;
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.method-badge') || 
+          e.target.closest('.method-dropdown') ||
+          e.target.closest('.code-icon') ||
+          e.target.closest('.code-tooltip') ||
+          e.target.closest('.plus-btn') ||
+          e.target.closest('.node-close')) {
+        return;
+      }
+      
+      draggedNodeId = node.id;
+      const rect = el.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      dragOffsetX = e.clientX - rect.left;
+      dragOffsetY = e.clientY - rect.top;
+      
+      el.style.cursor = 'grabbing';
+      el.style.zIndex = '50';
+      el.style.transition = 'none';
+      e.preventDefault();
+    });
+
+    canvas.appendChild(el);
+  });
+
+  updateConnectors();
+  updateControlBar();
+}
+
+document.addEventListener('mousemove', (e) => {
+  if (!draggedNodeId) return;
+  
+  const canvas = document.getElementById('canvas');
+  const el = document.getElementById(draggedNodeId);
+  if (!el || !canvas) return;
+  
+  const canvasRect = canvas.getBoundingClientRect();
+  const node = nodes.find(n => n.id === draggedNodeId);
+  if (!node) return;
+  
+  node.x = e.clientX - canvasRect.left - dragOffsetX;
+  node.y = e.clientY - canvasRect.top - dragOffsetY;
+  
+  el.style.left = `${node.x}px`;
+  el.style.top = `${node.y}px`;
+  
+  updateConnectors();
+});
+
+document.addEventListener('mouseup', () => {
+  if (!draggedNodeId) return;
+  
+  const el = document.getElementById(draggedNodeId);
+  if (el) {
+    el.style.cursor = 'grab';
+    el.style.zIndex = '';
+    el.style.transition = '';
+  }
+  
+  draggedNodeId = null;
+});
+
+document.getElementById('dbInput').addEventListener('input', function (e) {
+  dbConnectionString = e.target.value;
+  updateControlBar();
+  const dbNode = document.querySelector('.node.db .node-endpoint');
+  if (dbNode) {
+    dbNode.textContent = dbConnectionString ? 'Connected' : 'No connection';
+  }
+});
+
+document.getElementById('quickAddBtn').addEventListener('click', function(e) {
+  e.stopPropagation();
+  addApiNode();
+});
+
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.method-badge')) {
+    document.querySelectorAll('.method-dropdown').forEach(d => d.classList.remove('open'));
+  }
+});
+
+document.getElementById('langSelect').addEventListener('change', renderAll);
+
+init();
+</script>
+
+</body>
+</html>
