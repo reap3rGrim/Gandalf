@@ -37,7 +37,7 @@ A single HTML file that lets you visually design API endpoints and generates boi
 ## Quick Start
 
 ```bash
-git clone https://github.com/YOURUSER/api-flow-builder.git
+git clone https://github.com/reap3rgrim/gandalf.git
 cd api-flow-builder
 open index.html
 ```
@@ -108,7 +108,7 @@ Pull requests are welcome! This is an early-stage MVP — there's plenty of low-
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-Check the [issues page](https://github.com/YOURUSER/api-flow-builder/issues) for open tasks.
+Check the [issues page](https://github.com/reap3rgrim/gandalf/issues) for open tasks.
 
 ---
 
